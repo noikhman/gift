@@ -520,7 +520,9 @@ function bark(key){const b=$('#bubble');clearTimeout(barkT);b.textContent=T[key]
 $('#ava').onclick=()=>{Music.sfx('star');bark(rnd(['j1','j2','j3','j4','j5','j6']))};
 
 /* ================= СЦЕНАРИЙ ================= */
-$('#preBtn').onclick=()=>{Music.play();show('#s0');FX.confetti(140,.5,.6);meet()};
+let backData=null;
+if(location.hash==='#sent'){try{backData=JSON.parse(localStorage.getItem('podarok_otvet')||'null')}catch(e){}}
+$('#preBtn').onclick=()=>{Music.play();FX.confetti(140,.5,.6);if(backData){history.replaceState(null,'',location.pathname);finale(backData,false)}else{show('#s0');meet()}};
 
 async function meet(){
   await Dialog.run(['hello1','hello2']);
@@ -647,15 +649,26 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();const err=$('#
     }catch(_){sent=false}}
   else await sleep(900);
   btn.disabled=false;btn.textContent='Хочу! Отправить ответ 💌';
-  if(!preview&&!sent){err.textContent='Ой, интернет шалит 🙈 Попробуй ещё раз через минутку.';return}
-  $('#summary').innerHTML=`📅 <b>${esc(fmtDate(date))}</b><br>💄 ${types.map(esc).join(', ')}`+(wish?`<br>💌 ${esc(wish)}`:'');
+  if(!preview&&!sent){
+    // запасной способ: обычная отправка формы, FormSubmit потом вернёт на сайт
+    btn.disabled=true;btn.innerHTML='<span class="spin">❄️</span> Отправляю...';
+    const f=document.createElement('form');f.method='POST';f.action='https://formsubmit.co/'+encodeURIComponent(CONFIG.EMAIL);f.style.display='none';
+    const add=(k,v)=>{const i=document.createElement('input');i.type='hidden';i.name=k;i.value=v;f.appendChild(i)};
+    Object.entries(data).forEach(([k,v])=>add(k,v));
+    add('_subject',`🎁 ${CONFIG.NAME} выбрала дату курса макияжа!`);add('_template','table');add('_captcha','false');
+    add('_next',location.origin+location.pathname+'#sent');
+    document.body.appendChild(f);f.submit();return}
+  finale(data,preview);
+});
+async function finale(data,preview){
+  $('#summary').innerHTML=`📅 <b>${esc(data['Дата'].replace(/ \(.*\)$/,''))}</b><br>💄 ${esc(data['Вид макияжа'])}`+(data['Пожелание']&&data['Пожелание']!=='—'?`<br>💌 ${esc(data['Пожелание'])}`:'');
   if(preview)$('#previewNote').style.display='block';
   show('#s4');Music.sfx('open');FX.show(8);
   let n=0;const fw=setInterval(()=>{FX.firework(.1+Math.random()*.8,.12+Math.random()*.35);if(++n>14)clearInterval(fw)},1400);
   const c=await Dialog.run(['sent1','sent2',{k:'sent3',c:['Спасибо, Дедушка! ❤️','А можно предсказание? 🔮']}]);
   if(c===0)await Dialog.run(['thanks']);else await fortune(true);
   Dialog.close();
-});
+}
 
 /* ---------- Предсказание ---------- */
 const fks=['f1','f2','f3','f4','f5','f6','f7'];let fi=Math.floor(Math.random()*fks.length);
