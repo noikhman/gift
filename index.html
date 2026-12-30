@@ -300,13 +300,12 @@
 {
 /* =========================================================
    НАСТРОЙКИ
-   EMAIL: куда придут ответы Ирины (через FormSubmit.co).
+   SEND: адрес на этом же сайте, куда уходит ответ Ирины.
+   Сервер сайта (Cloudflare Worker) сам пересылает его на почту через FormSubmit.
    Пусто = режим проверки, ничего не отправляется.
-   После первой отправки FormSubmit пришлёт на этот адрес письмо
-   с кнопкой Activate — её нужно нажать один раз.
    ========================================================= */
 const CONFIG = {
-  EMAIL: "kolombobelive@gmail.com",
+  SEND: "/send",
   NAME: "Ирина",
   GOAL: 15            // сколько снежинок нужно поймать
 };
@@ -638,26 +637,16 @@ $('#form').addEventListener('submit',async e=>{e.preventDefault();const err=$('#
   if(!types.length){err.textContent='Выбери хотя бы один вид макияжа 💄';return}
   const data={'Кто':CONFIG.NAME,'Дата':fmtDate(date)+' ('+date+')','Вид макияжа':types.join(', '),'Пожелание':wish||'—'};
   const btn=$('#sendBtn');btn.disabled=true;btn.innerHTML='<span class="spin">❄️</span> Отправляю...';
-  const preview=!CONFIG.EMAIL;let sent=false;
+  const preview=!CONFIG.SEND;let sent=false;
   try{localStorage.setItem('podarok_otvet',JSON.stringify(data))}catch(_){}
-  if(!preview){try{const r=await fetch('https://formsubmit.co/ajax/'+encodeURIComponent(CONFIG.EMAIL),{method:'POST',
-        headers:{'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({...data,_subject:`🎁 ${CONFIG.NAME} выбрала дату курса макияжа!`,_template:'table',_captcha:'false'})});
-      const j=await r.json().catch(()=>({}));sent=r.ok&&(j.success===true||j.success==='true');
+  if(!preview){try{const r=await fetch(CONFIG.SEND,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      const j=await r.json().catch(()=>({}));sent=r.ok&&j.ok===true;
       if(!sent&&/activat/i.test(j.message||'')){btn.disabled=false;btn.textContent='Хочу! Отправить ответ 💌';
         err.textContent='Почта ещё не активирована: открой письмо от FormSubmit и нажми Activate, потом отправь ещё раз.';return}
     }catch(_){sent=false}}
   else await sleep(900);
   btn.disabled=false;btn.textContent='Хочу! Отправить ответ 💌';
-  if(!preview&&!sent){
-    // запасной способ: обычная отправка формы, FormSubmit потом вернёт на сайт
-    btn.disabled=true;btn.innerHTML='<span class="spin">❄️</span> Отправляю...';
-    const f=document.createElement('form');f.method='POST';f.action='https://formsubmit.co/'+encodeURIComponent(CONFIG.EMAIL);f.style.display='none';
-    const add=(k,v)=>{const i=document.createElement('input');i.type='hidden';i.name=k;i.value=v;f.appendChild(i)};
-    Object.entries(data).forEach(([k,v])=>add(k,v));
-    add('_subject',`🎁 ${CONFIG.NAME} выбрала дату курса макияжа!`);add('_template','table');add('_captcha','false');
-    add('_next',location.origin+location.pathname+'#sent');
-    document.body.appendChild(f);f.submit();return}
+  if(!preview&&!sent){err.textContent='Ой, ответ не отправился 🙈 Попробуй ещё раз через минутку.';return}
   finale(data,preview);
 });
 async function finale(data,preview){
